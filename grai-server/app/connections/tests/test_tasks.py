@@ -1,11 +1,11 @@
 import os
 import uuid
-from datetime import date
 from time import sleep
 import pytest
 from decouple import config
 from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
+from django.utils import timezone
 from grai_schemas.integrations.errors import NoConnectionError
 from grai_source_dbt_cloud.loader import Event
 
@@ -933,7 +933,7 @@ class TestEventsTests:
         mock.return_value = [
             Event(
                 reference="1234",
-                date=date.today(),
+                date=timezone.now().isoformat(),
                 metadata={},
                 status="success",
                 nodes=[],
@@ -967,7 +967,7 @@ class TestEventsAllTests:
         mock.return_value = [
             Event(
                 reference="1234",
-                date=date.today(),
+                date=timezone.now().isoformat(),
                 metadata={},
                 status="success",
                 nodes=[str(node.id)],
@@ -1001,7 +1001,7 @@ class TestEventsAllTests:
         mock.return_value = [
             Event(
                 reference="1234",
-                date=date.today(),
+                date=timezone.now().isoformat(),
                 metadata={},
                 status="success",
                 nodes=[str(node.id)],
