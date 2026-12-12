@@ -185,6 +185,15 @@ class TestWorkspaceApiKeyAuth:
 
 @pytest.mark.django_db
 class TestMemberships:
+    @pytest.mark.filterwarnings("error::django.core.paginator.UnorderedObjectListWarning")
+    def test_get_memberships_pages_have_stable_order(self, auto_login_user, create_user):
+        client, _, workspace = auto_login_user()
+        Membership.objects.create(role="admin", user=create_user(), workspace=workspace)
+        first = client.get(reverse("workspaces:memberships-list"), {"size": 1})
+        second = client.get(first.json()["next"])
+        ids = [page.json()["results"][0]["id"] for page in (first, second)]
+        assert ids == sorted(str(pk) for pk in Membership.objects.filter(workspace=workspace).values_list("pk", flat=True))
+
     def test_get_memberships(self, auto_login_user):
         client, user, workspace = auto_login_user()
         url = reverse("workspaces:memberships-list")
