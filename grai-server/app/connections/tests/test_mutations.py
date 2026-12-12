@@ -10,7 +10,7 @@ from conftest import (
 )
 
 from api.schema import schema
-from connections.models import Connection
+from connections.models import Connection, Run, RunFile
 
 
 @pytest.mark.asyncio
@@ -511,6 +511,36 @@ async def test_run_connection(test_context):
     assert result.data["runConnection"]["connection"] == {
         "id": str(connection.id),
     }
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_rerun_connection_reuses_selected_run_file(test_context, mocker):
+    context, _, workspace, _, _ = test_context
+    connection = await generate_connection(workspace)
+    run_fields = {"connection": connection, "workspace": workspace, "source_id": connection.source_id}
+    original = await Run.objects.acreate(**run_fields)
+    latest = await Run.objects.acreate(**run_fields)
+    original_file = await RunFile.objects.acreate(run=original, file=f"run_{original.id}/manifest.json")
+    await RunFile.objects.acreate(run=latest, file=f"run_{latest.id}/manifest.json")
+    delay = mocker.patch("connections.mutations.process_run.delay")
+
+    result = await schema.execute(
+        """
+        mutation RunConnection($connectionId: ID!, $runId: ID!) {
+            runConnection(connectionId: $connectionId, runId: $runId) {
+                id
+            }
+        }
+        """,
+        variable_values={"connectionId": str(connection.id), "runId": str(original.id)},
+        context_value=context,
+    )
+
+    assert result.errors is None
+    rerun_file = await RunFile.objects.aget(run_id=result.data["runConnection"]["id"])
+    assert rerun_file.id != original_file.id
+    assert rerun_file.file.name == original_file.file.name
+    delay.assert_called_once_with(rerun_file.run_id)
 
 
 @pytest.mark.django_db
