@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django_multitenant.utils import set_current_tenant
 
-from connections.models import Connection, Connector
+from connections.models import Connection, Connector, Run
 from lineage.models import Source
 from workspaces.models import Membership, Organisation, Workspace, WorkspaceAPIKey
 
@@ -174,3 +174,16 @@ class TestConnections:
         response = client.get(url)
         assert response.status_code == 200, f"verb `get` failed on connections with status {response.status_code}"
         assert response.json()["name"] == test_connection.name
+
+
+@pytest.mark.django_db
+def test_list_runs_is_scoped_to_the_workspace(auto_login_user, test_source, create_workspace2):
+    client, _, workspace = auto_login_user()
+    own_run = Run.objects.create(source=test_source, workspace=workspace)
+    other_source = Source.objects.create(name="other-source", workspace=create_workspace2)
+    Run.objects.create(source=other_source, workspace=create_workspace2)
+
+    response = client.get(reverse("connections:runs-list"))
+
+    assert response.status_code == 200
+    assert [run["id"] for run in response.json()["results"]] == [str(own_run.id)]
