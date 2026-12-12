@@ -1,4 +1,5 @@
 from rest_framework.authentication import BasicAuthentication, SessionAuthentication
+from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 from rest_framework_api_key.permissions import HasAPIKey
@@ -25,6 +26,9 @@ class AuthenticatedViewSetMixin:
     ]
 
     permission_classes = [Multitenant]
+    filter_backends = [OrderingFilter]
+    ordering = ("id",)
+    ordering_fields = ("id",)
 
 
 class ConnectionViewSet(AuthenticatedViewSetMixin, ModelViewSet):
@@ -50,6 +54,7 @@ class ConnectorViewSet(AuthenticatedViewSetMixin, ReadOnlyModelViewSet):
 
     serializer_class = ConnectorSerializer
     type = Connector
+    ordering = ("-priority", "name")
 
     def get_queryset(self):
         queryset = self.type.objects
@@ -68,3 +73,6 @@ class ConnectorViewSet(AuthenticatedViewSetMixin, ReadOnlyModelViewSet):
 class RunViewSet(AuthenticatedViewSetMixin, ReadOnlyModelViewSet):
     serializer_class = RunSerializer
     type = Run
+
+    def get_queryset(self):
+        return self.type.objects.all()

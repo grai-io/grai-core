@@ -1,4 +1,5 @@
 from rest_framework.authentication import BasicAuthentication, SessionAuthentication
+from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ReadOnlyModelViewSet
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -24,6 +25,9 @@ class WorkspaceViewSet(ReadOnlyModelViewSet, mixins.CreateModelMixin):
 
     serializer_class = WorkspaceSerializer
     type = Workspace
+    filter_backends = [OrderingFilter]
+    ordering = ("id",)
+    ordering_fields = ("id",)
 
     def get_queryset(self):
         queryset = (
@@ -61,6 +65,9 @@ class MembershipViewSet(ReadOnlyModelViewSet):
 
     serializer_class = MembershipSerializer
     type = Membership
+    filter_backends = [OrderingFilter]
+    ordering = ("id",)
+    ordering_fields = ("id",)
 
     def get_queryset(self):
         queryset = self.type.objects

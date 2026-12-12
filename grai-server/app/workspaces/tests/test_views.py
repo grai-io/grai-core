@@ -192,7 +192,8 @@ class TestMemberships:
         first = client.get(reverse("workspaces:memberships-list"), {"size": 1})
         second = client.get(first.json()["next"])
         ids = [page.json()["results"][0]["id"] for page in (first, second)]
-        assert ids == sorted(str(pk) for pk in Membership.objects.filter(workspace=workspace).values_list("pk", flat=True))
+        member_ids = Membership.objects.filter(workspace=workspace).values_list("pk", flat=True)
+        assert ids == sorted(map(str, member_ids))
 
     def test_get_memberships(self, auto_login_user):
         client, user, workspace = auto_login_user()

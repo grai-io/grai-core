@@ -1,6 +1,7 @@
 from django.db.models import Q
 from django.db.models.query import prefetch_related_objects
 from rest_framework.authentication import BasicAuthentication, SessionAuthentication
+from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -25,6 +26,9 @@ class AuthenticatedViewSetMixin:
     ]
 
     permission_classes = [Multitenant]
+    filter_backends = [OrderingFilter]
+    ordering = ("id",)
+    ordering_fields = ("id",)
 
 
 class HasSourceViewSetMixin:
