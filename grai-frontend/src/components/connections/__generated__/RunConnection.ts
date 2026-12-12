@@ -88,4 +88,5 @@ export interface RunConnection {
 export interface RunConnectionVariables {
   connectionId: string;
   action?: RunAction | null;
+  runId?: string | null;
 }

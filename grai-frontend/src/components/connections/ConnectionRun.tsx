@@ -23,8 +23,8 @@ enum RunAction {
 }
 
 export const RUN_CONNECTION = gql`
-  mutation RunConnection($connectionId: ID!, $action: RunAction) {
-    runConnection(connectionId: $connectionId, action: $action) {
+  mutation RunConnection($connectionId: ID!, $action: RunAction, $runId: ID) {
+    runConnection(connectionId: $connectionId, action: $action, runId: $runId) {
       id
       connection {
         id
@@ -110,6 +110,7 @@ export interface RunResult {
 type ConnectionRunProps = {
   connection: Connection
   workspaceId: string
+  runId?: string
   menuItem?: boolean
   disabled?: boolean
   onRun?: (run: RunResult) => void
@@ -118,6 +119,7 @@ type ConnectionRunProps = {
 const ConnectionRun: React.FC<ConnectionRunProps> = ({
   connection,
   workspaceId,
+  runId,
   menuItem,
   disabled,
   onRun,
@@ -155,6 +157,7 @@ const ConnectionRun: React.FC<ConnectionRunProps> = ({
       variables: {
         connectionId: connection.id,
         action: action as RunAction,
+        ...(runId && { runId }),
       },
       optimisticResponse: {
         runConnection: {
