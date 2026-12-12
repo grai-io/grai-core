@@ -131,6 +131,7 @@ const Run: React.FC = () => {
           run.connection && (
             <ConnectionRun
               connection={run.connection}
+              runId={run.id}
               workspaceId={data.workspace.id}
               onRun={handleRun}
             />

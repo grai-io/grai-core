@@ -3,6 +3,7 @@ from typing import Optional
 
 import strawberry
 from asgiref.sync import sync_to_async
+from django.db import transaction
 from strawberry.file_uploads import Upload
 from strawberry.scalars import JSON
 from strawberry.types import Info
@@ -190,14 +191,26 @@ class Mutation:
         info: Info,
         connectionId: strawberry.ID,
         action: RunAction = RunModel.UPDATE,
+        runId: Optional[strawberry.ID] = None,
     ) -> Run:
-        def _run_connection(info: Info, connectionId: str, action: RunAction) -> Run:
+        @transaction.atomic
+        def _run_connection(info: Info, connectionId: str, action: RunAction, runId: Optional[str]) -> Run:
             user = get_user(info)
 
             try:
                 connection = ConnectionModel.objects.get(pk=connectionId, workspace__memberships__user_id=user.id)
             except ConnectionModel.DoesNotExist:
                 raise Exception("Can't find connection")
+
+            run_file = None
+            if runId is not None:
+                try:
+                    original_run = RunModel.objects.get(
+                        pk=runId, connection=connection, workspace_id=connection.workspace_id
+                    )
+                except RunModel.DoesNotExist:
+                    raise Exception("Can't find run")
+                run_file = original_run.files.first()
 
             run = RunModel.objects.create(
                 connection=connection,
@@ -208,13 +221,14 @@ class Mutation:
                 action=action if isinstance(action, str) else action.value,
             )
 
-            process_run.delay(run.id)
+            if run_file is not None:
+                RunFileModel.objects.create(run=run, file=run_file.file.name)
 
-            run.connection = connection
+            transaction.on_commit(lambda: process_run.delay(run.id))
 
             return run
 
-        return await sync_to_async(_run_connection)(info, connectionId, action)
+        return await sync_to_async(_run_connection)(info, connectionId, action, runId)
 
     @strawberry.mutation(permission_classes=[IsAuthenticated])
     async def deleteConnection(
