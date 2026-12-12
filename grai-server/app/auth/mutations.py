@@ -1,5 +1,4 @@
 import json
-from datetime import datetime
 from typing import Union
 
 import django.contrib.auth.password_validation as validators
@@ -13,6 +12,7 @@ from django.core import exceptions
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
+from django.utils import timezone
 from django_otp import devices_for_user, user_has_device, verify_token
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from strawberry.types import Info
@@ -243,7 +243,7 @@ class Mutation:
         if not verification_generator.check_token(user, token):
             raise Exception("Token invalid")
 
-        user.verified_at = datetime.now()
+        user.verified_at = timezone.now()
         await sync_to_async(user.save)()
 
         return user
