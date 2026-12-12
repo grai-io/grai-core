@@ -1,4 +1,5 @@
 import uuid
+from pathlib import Path
 
 import pytest
 from conftest import (
@@ -8,9 +9,11 @@ from conftest import (
     generate_source,
     generate_workspace,
 )
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from api.schema import schema
-from connections.models import Connection, Run, RunFile
+from connections.models import Connection, ConnectorSlugs, Run, RunFile
+from connections.tasks import process_run
 
 
 @pytest.mark.asyncio
@@ -514,15 +517,20 @@ async def test_run_connection(test_context):
 
 
 @pytest.mark.django_db(transaction=True)
-async def test_rerun_connection_reuses_selected_run_file(test_context, mocker):
+async def test_rerun_connection_reuses_selected_run_file(test_context, mocker, settings, tmp_path):
     context, _, workspace, _, _ = test_context
-    connection = await generate_connection(workspace)
+    settings.MEDIA_ROOT = tmp_path
+    connector = await generate_connector()
+    connector.slug = ConnectorSlugs.FLAT_FILE
+    await connector.asave(update_fields=["slug"])
+    connection = await generate_connection(workspace, connector=connector)
     run_fields = {"connection": connection, "workspace": workspace, "source_id": connection.source_id}
     original = await Run.objects.acreate(**run_fields)
     latest = await Run.objects.acreate(**run_fields)
-    original_file = await RunFile.objects.acreate(run=original, file=f"run_{original.id}/manifest.json")
-    await RunFile.objects.acreate(run=latest, file=f"run_{latest.id}/manifest.json")
-    delay = mocker.patch("connections.mutations.process_run.delay")
+    csv = Path(__file__).with_name("airline-safety.csv")
+    original_file = await RunFile.objects.acreate(run=original, file=SimpleUploadedFile(csv.name, csv.read_bytes()))
+    await RunFile.objects.acreate(run=latest, file=f"run_{latest.id}/unavailable.csv")
+    mocker.patch("connections.mutations.process_run.delay", side_effect=process_run)
 
     result = await schema.execute(
         """
@@ -537,10 +545,11 @@ async def test_rerun_connection_reuses_selected_run_file(test_context, mocker):
     )
 
     assert result.errors is None
-    rerun_file = await RunFile.objects.aget(run_id=result.data["runConnection"]["id"])
+    rerun = await Run.objects.aget(pk=result.data["runConnection"]["id"])
+    assert rerun.status == "success"
+    rerun_file = await rerun.files.aget()
     assert rerun_file.id != original_file.id
     assert rerun_file.file.name == original_file.file.name
-    delay.assert_called_once_with(rerun_file.run_id)
 
 
 @pytest.mark.django_db
