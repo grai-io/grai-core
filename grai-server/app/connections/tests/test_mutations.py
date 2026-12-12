@@ -10,6 +10,7 @@ from conftest import (
     generate_workspace,
 )
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django_multitenant.utils import set_current_tenant
 
 from api.schema import schema
 from connections.models import Connection, ConnectorSlugs, Run, RunFile
@@ -518,6 +519,7 @@ async def test_run_connection(test_context):
 
 @pytest.mark.django_db(transaction=True)
 async def test_rerun_connection_reuses_selected_run_file(test_context, mocker, settings, tmp_path):
+    set_current_tenant(None)
     context, _, workspace, _, _ = test_context
     settings.MEDIA_ROOT = tmp_path
     connector = await generate_connector()
